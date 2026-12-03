@@ -26,6 +26,7 @@ One self-contained HTML page on your disk, in three parts.
 - **Three styles:** Pop (the default), Instrument panel and Sticker sheet.
 - **Four shapes:** 1:1, 9:16, 4:5 and 16:9. Each card is laid out again for the shape, so nothing is cropped.
 - **A card studio:** pick and order the cards, choose where you will post (X, Instagram feed, Reels, Stories, TikTok, LinkedIn, YouTube Shorts) and see whether the length fits.
+- **A soundtrack of its own:** every recap gets an original track, synthesised in the page from your cards' timing (a hit lands on each card change) and seeded by your counts, so no two recaps sound the same. It plays in the preview and goes into the MP4 (AAC where the browser can encode it, else Opus). It is generated, not sampled, so there is nothing to license; untick **Music** to add a trending sound in Instagram or TikTok instead.
 - **Export in the page:** an MP4 video (in Chromium browsers today; other browsers get a terminal recipe using headless Chrome and ffmpeg), PNG images, or a square PDF with one card per page for a LinkedIn carousel.
 - **Share:** X and LinkedIn open with a caption ready; Instagram and TikTok or Shorts get the file saved and the caption copied; your system share sheet where the browser has one.
 

@@ -43,19 +43,31 @@ const Exporter = (() => {
     })());
   }
 
+  /** The first soundtrack codec this browser can encode: AAC, which every app takes, else Opus. */
+  async function audioCodec() {
+    for (const codec of ["aac", "opus"]) {
+      try { if (await Mediabunny.canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: 48000, bitrate: 192e3 })) return codec; } catch (err) { console.warn("audio probe failed", codec, err); }
+    }
+    return null;
+  }
   /**
-   * Render cards to an MP4. seq: [{ make: () => inst, ms }]. Returns a Blob, or null when cancelled.
-   * onProgress({ frame, frames, card, cards }).
+   * Render cards to an MP4. seq: [{ make: () => inst, ms }]. onProgress({ frame, frames, card, cards }).
+   * audio: an AudioBuffer to mux as the soundtrack, or null. Returns { blob, audio: the codec used or null },
+   * or null when cancelled.
    */
-  async function video(seq, W, H, { onProgress, signal } = {}) {
-    const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH } = Mediabunny;
+  async function video(seq, W, H, { onProgress, signal, audio = null } = {}) {
+    const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH } = Mediabunny;
     const canvas = document.createElement("canvas");
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d");
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
     const src = new CanvasSource(canvas, { codec: "avc", bitrate: QUALITY_HIGH });
     output.addVideoTrack(src, { frameRate: FPS });
+    const codec = audio ? await audioCodec() : null;
+    const aSrc = codec ? new AudioBufferSource({ codec, bitrate: 192e3 }) : null;
+    if (aSrc) output.addAudioTrack(aSrc);
     await output.start();
+    if (aSrc) await aSrc.add(audio);
     const frames = seq.reduce((n, s) => n + Math.round((s.ms / 1000) * FPS), 0);
     let f = 0;
     try {
@@ -79,7 +91,7 @@ const Exporter = (() => {
       try { await output.cancel(); } catch (e2) { console.warn("cancel after failure also failed", e2); }
       throw err;
     }
-    return new Blob([output.target.buffer], { type: "video/mp4" });
+    return { blob: new Blob([output.target.buffer], { type: "video/mp4" }), audio: codec };
   }
 
   async function png(inst, t) {
@@ -149,5 +161,5 @@ const Exporter = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return url;
   }
-  return { video, png, pdf, zip, download, support, FPS };
+  return { video, png, pdf, zip, download, support, audioCodec, FPS };
 })();

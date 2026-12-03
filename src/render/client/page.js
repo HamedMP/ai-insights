@@ -26,18 +26,22 @@ const S = {
   pace: store.get("pace", "full") === "quick" ? "quick" : "full",
   preset: store.get("preset", "x"),
   mark: params.has("mark") ? params.get("mark") !== "0" : store.get("mark", true) !== false,
+  music: store.get("music", true) !== false,
   order: DEFAULT_ORDER.slice(),
   sel: new Set(DEFAULT_SEL),
 };
 { const o = store.get("order", null); if (Array.isArray(o)) { const known = o.filter((id) => ALL_IDS.includes(id)); S.order = [...known, ...DEFAULT_ORDER.filter((id) => !known.includes(id))]; } }
 { const sl = store.get("sel", null); if (Array.isArray(sl)) S.sel = new Set(sl.filter((id) => ALL_IDS.includes(id))); }
 if (params.get("cards")) { const ids = params.get("cards").split(",").filter((id) => ALL_IDS.includes(id)); if (ids.length) { S.sel = new Set(ids); S.order = [...ids, ...S.order.filter((id) => !ids.includes(id))]; } }
-const saveStudio = () => { store.set("order", S.order); store.set("sel", [...S.sel]); store.set("ratio", S.ratio); store.set("pace", S.pace); store.set("preset", S.preset); store.set("style", S.style); store.set("mark", S.mark); };
+const saveStudio = () => { store.set("order", S.order); store.set("sel", [...S.sel]); store.set("ratio", S.ratio); store.set("pace", S.pace); store.set("preset", S.preset); store.set("style", S.style); store.set("mark", S.mark); store.set("music", S.music); };
 /** An optional card is offered only in styles that draw it; the 21 required ones are in every style. */
 const hasCard = (id, style = S.style) => CARD_IDS.includes(id) || !!(CardStyles.specs(style) || {})[id];
 const seqIds = () => S.order.filter((id) => S.sel.has(id) && hasCard(id));
 const specOf = (id, style = S.style) => { const set = CardStyles.specs(style) || CardStyles.specs("pop"); return set[id] || CardStyles.specs("pop")[id]; };
 const durOf = (id) => (S.pace === "quick" ? Math.min(specOf(id).dur, 4000) : specOf(id).dur);
+// The soundtrack's seed comes from counts already on the cards, so each person's recap gets its own song.
+const MUSIC_SEED = Soundtrack.hash(JSON.stringify(RC ? [RC.totals && RC.totals.sessions, RC.totals && RC.totals.prompts, RC.streak && RC.streak.days, RC.persona && RC.persona.title] : []));
+const musicFor = (durations) => (Soundtrack.available() ? Soundtrack.track(durations, MUSIC_SEED) : Promise.resolve(null));
 const fmtSec = (ms) => { const sec = Math.round(ms / 1000); return sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : `${sec} s`; };
 const measure = document.getElementById("measure");
 function makeInst(id, ratio = S.ratio, style = S.style, mark = S.mark) { const [W, H] = CardKit.RATIOS[ratio]; return CardKit.make(specOf(id, style), W, H, style, measure, { mark }); }
@@ -64,6 +68,8 @@ const ICON = {
   next: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
   full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  sound: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+  mute: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 10l5 5M21 10l-5 5"/></svg>',
   copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
   img: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 5 5 3-3 5 5"/></svg>',
   film: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
@@ -112,8 +118,11 @@ class Player {
     this.ttl = h("span", { class: "ttl", "aria-live": "polite" });
     const ib = (icon, label, fn) => { const b = h("button", { class: "ibtn", type: "button", "aria-label": label, title: label, html: ICON[icon] }); b.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); return b; };
     this.bPlay = ib("play", "Play", () => this.toggle());
+    // Sound starts off: music only plays after the person asks for it (and browsers block it before a click anyway).
+    this.sound = false; this.music = Soundtrack.available() ? Soundtrack.follower() : null; this.musicKey = "";
+    this.bSound = this.music ? ib("mute", "Turn music on", () => this.setSound(!this.sound)) : null;
     if (o.label) this.vp.setAttribute("aria-label", o.label);
-    this.root.append(this.segs, this.vp, h("div", { class: "pbar" }, ib("prev", "Previous card", () => this.by(-1)), this.bPlay, ib("next", "Next card", () => this.by(1)), this.ttl, o.extraBtn || null));
+    this.root.append(this.segs, this.vp, h("div", { class: "pbar" }, ib("prev", "Previous card", () => this.by(-1)), this.bPlay, ib("next", "Next card", () => this.by(1)), this.ttl, this.bSound, o.extraBtn || null));
     this.vp.addEventListener("click", (e) => { const r = this.vp.getBoundingClientRect(); this.by((e.clientX - r.left) < r.width * 0.3 ? -1 : 1); });
     this.vp.addEventListener("keydown", (e) => this.key(e));
     let sx = null;
@@ -157,7 +166,29 @@ class Player {
     [...this.segs.children].forEach((sg, j) => { sg.firstChild.style.transform = `scaleX(${j < this.i ? 1 : 0})`; });
     // With reduced motion a card is shown at rest (its last frame) unless the person presses play.
     this.t = reduced && !this.playing ? this.inst.dur : t; this.draw();
+    this.syncMusic();
     if (this.o.onMount) this.o.onMount(this.i, ids[this.i]);
+  }
+  durs() { return this.ids().map((id) => (this.o.dur ? this.o.dur(id) : specOf(id).dur)); }
+  setSound(on) {
+    if (!this.music) return;
+    this.sound = !!on;
+    this.bSound.innerHTML = this.sound ? ICON.sound : ICON.mute;
+    const label = this.sound ? "Turn music off" : "Turn music on";
+    this.bSound.setAttribute("aria-label", label); this.bSound.title = label;
+    this.syncMusic();
+  }
+  /** Keep the soundtrack where the cards are: the track is the whole selection, so the offset is the cards before this one plus t. */
+  syncMusic() {
+    if (!this.music) return;
+    if (!this.sound || !this.inst) { this.music.stop(); return; }
+    const durs = this.durs(), key = durs.join(",");
+    if (key !== this.musicKey) {
+      this.musicKey = key;
+      musicFor(durs).then((buf) => { if (this.musicKey === key) { this.music.setTrack(buf); this.syncMusic(); } }).catch((err) => console.warn("soundtrack render failed", err));
+    }
+    const at = (durs.slice(0, this.i).reduce((a, b) => a + b, 0) + this.t) / 1000;
+    this.music.sync(this.playing, at);
   }
   draw() {
     if (!this.inst) return;
@@ -173,7 +204,7 @@ class Player {
     else if (this.t >= this.durNow()) { if (this.i < this.ids().length - 1) this.mount(this.i + 1); else { this.t = this.inst.dur; this.draw(); this.setPlaying(false); if (this.onEnd) this.onEnd(); } }
     else this.draw();
   }
-  setPlaying(p) { this.playing = p; this.bPlay.innerHTML = p ? ICON.pause : ICON.play; this.bPlay.setAttribute("aria-label", p ? "Pause" : "Play"); if (this.o.onPlay) this.o.onPlay(p); }
+  setPlaying(p) { this.playing = p; this.bPlay.innerHTML = p ? ICON.pause : ICON.play; this.bPlay.setAttribute("aria-label", p ? "Pause" : "Play"); this.syncMusic(); if (this.o.onPlay) this.o.onPlay(p); }
   toggle() { if (!this.inst) return; if (!this.playing) this.hold = false; if (!this.playing && this.i === this.ids().length - 1 && this.t >= this.inst.dur) this.mount(0); this.setPlaying(!this.playing); }
   next() { if (this.i < this.ids().length - 1) this.mount(this.i + 1); else if (this.onEnd) this.onEnd(); }
   prev() { this.mount(this.t < 600 ? this.i - 1 : this.i); }
@@ -375,10 +406,11 @@ function openTheater(i, src = STUDIO_SRC) {
   if (deckPlayer) deckPlayer.setPlaying(false);
   theater.classList.add("on"); document.body.style.overflow = "hidden";
   thShare.replaceChildren(); thShared = false; thPlayer.size();
+  thPlayer.setSound(S.music && thSrc === STUDIO_SRC);
   thPlayer.reload(); thPlayer.mount(i); thPlayer.setPlaying(!reduced); players.add(thPlayer);
   thPlayer.vp.focus();
 }
-function closeTheater() { theater.classList.remove("on"); document.body.style.overflow = ""; thPlayer.setPlaying(false); players.delete(thPlayer); if (thPlayer.inst) { thPlayer.inst.el.remove(); thPlayer.inst = null; } theaterReturn && theaterReturn.focus(); }
+function closeTheater() { theater.classList.remove("on"); document.body.style.overflow = ""; thPlayer.setPlaying(false); thPlayer.setSound(false); players.delete(thPlayer); if (thPlayer.inst) { thPlayer.inst.el.remove(); thPlayer.inst = null; } theaterReturn && theaterReturn.focus(); }
 theater.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeTheater();
   else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === thClose ? thPlayer.vp : thClose).focus(); }
@@ -413,6 +445,9 @@ const isPdf = () => !!PRESETS[S.preset].pdf;
 const markBox = h("input", { type: "checkbox", id: "mark-toggle" });
 markBox.checked = S.mark;
 markBox.addEventListener("change", () => { S.mark = markBox.checked; saveStudio(); buildWall(); refreshStudio(); });
+const musicBox = h("input", { type: "checkbox", id: "music-toggle" });
+musicBox.checked = S.music;
+musicBox.addEventListener("change", () => { S.music = musicBox.checked; saveStudio(); });
 const timeTxt = h("div", { class: "timeline-txt" }), meter = h("div", { class: "meter" }, h("b"));
 const warn = h("div", { class: "warn", role: "status" });
 const wall = h("div", { class: "wall", role: "list", "aria-label": "Cards. Space selects, Alt with arrow keys reorders." });
@@ -444,6 +479,7 @@ if (RC) {
       h("label", { class: "field" }, h("span", {}, "Posting to"), presetSel),
       paceField,
       h("div", { class: "field" }, h("span", {}, "Mark"), h("label", { class: "toggle", for: "mark-toggle" }, markBox, h("span", {}, "AI Insights mark"))),
+      Soundtrack.available() ? h("div", { class: "field" }, h("span", {}, "Music"), h("label", { class: "toggle", for: "music-toggle", title: "An original track made from your cards' timing. Untick it to add a trending sound in Instagram or TikTok instead." }, musicBox, h("span", {}, "Soundtrack in the video"))) : null,
       h("div", { class: "field timebox" }, lengthLabel, timeTxt, meter)),
     warn,
     studioActions, pdfHint,
@@ -611,17 +647,25 @@ bVideo.addEventListener("click", async () => {
   const style = S.style, mark = S.mark, ratio = S.ratio;
   try {
     const seq = ids.map((id) => ({ ms: durOf(id), make: () => makeInst(id, ratio, style, mark), done: (inst) => inst.el.remove() }));
-    const blob = await Exporter.video(seq, W, H, { signal: ac.signal, onProgress: ({ frame, frames, card, cards }) => {
+    let audio = null;
+    if (S.music) {
+      info.textContent = "Composing your soundtrack…";
+      try { audio = await musicFor(seq.map((s) => s.ms)); } catch (err) { console.warn("soundtrack render failed; exporting without it", err); }
+    }
+    const made = await Exporter.video(seq, W, H, { signal: ac.signal, audio, onProgress: ({ frame, frames, card, cards }) => {
       bar.firstChild.style.width = (frame / frames) * 100 + "%";
       const el = (performance.now() - t0) / 1000, eta = (el / frame) * (frames - frame);
       info.textContent = `Card ${card} of ${cards} · frame ${frame} of ${frames} · about ${Math.ceil(eta)} s left`;
     } });
-    if (!blob) { exportPanel.replaceChildren(h("strong", {}, "Cancelled."), h("div", { class: "muted" }, "Nothing was saved.")); return; }
+    if (!made) { exportPanel.replaceChildren(h("strong", {}, "Cancelled."), h("div", { class: "muted" }, "Nothing was saved.")); return; }
+    const blob = made.blob;
+    const soundNote = made.audio ? `With an original soundtrack made from your cards (${made.audio === "aac" ? "AAC" : "Opus: if an app rejects it, untick Music and add a sound there"}). H.264.`
+      : S.music ? "Silent MP4, H.264: this browser cannot encode audio. Add music in the app you post from." : "Silent MP4, H.264. Add music in the app you post from.";
     const name = `ai-insights-${ratio.replace(":", "x")}-${ids.length}cards.mp4`;
     const url = Exporter.download(blob, name);
     window.__lastVideo = blob;
     exportPanel.replaceChildren(h("strong", {}, `Saved ${name}`), h("div", { class: "muted mono small" }, `${(blob.size / 1e6).toFixed(1)} MB · ${fmtSec(ids.reduce((a, id) => a + durOf(id), 0))} · rendered in ${Math.round((performance.now() - t0) / 1000)} s`),
-      h("div", { class: "done-video" }, h("video", { src: url, controls: true, muted: true, playsinline: true }), h("div", {}, h("p", { style: { marginTop: 0 } }, "Silent MP4, H.264. Add music in the app you post from."))));
+      h("div", { class: "done-video" }, h("video", { src: url, controls: true, muted: !made.audio, playsinline: true }), h("div", {}, h("p", { style: { marginTop: 0 } }, soundNote))));
     shareSheet(exportPanel, [{ name, blob }], "video");
   } catch (err) {
     console.error("video export failed", err);
@@ -1260,10 +1304,13 @@ window.recap = {
   ready: () => document.documentElement.dataset.ready === "1",
   styles: () => STYLES.map(({ id, name }) => ({ id, name })),
   cards: () => ALL_IDS.filter((id) => hasCard(id)),
-  state: () => ({ style: S.style, ratio: S.ratio, pace: S.pace, mark: S.mark, order: [...S.order], selected: seqIds(), totalMs: seqIds().reduce((a, id) => a + durOf(id), 0) }),
+  state: () => ({ style: S.style, ratio: S.ratio, pace: S.pace, mark: S.mark, music: S.music, order: [...S.order], selected: seqIds(), totalMs: seqIds().reduce((a, id) => a + durOf(id), 0) }),
   setStyle: switchStyle, setRatio,
   setPace: (p) => { S.pace = p === "quick" ? "quick" : "full"; refreshStudio(); },
   setMark: (on) => { S.mark = !!on; markBox.checked = S.mark; buildWall(); refreshStudio(); },
+  setMusic: (on) => { S.music = !!on; musicBox.checked = S.music; },
+  /** The soundtrack's score for the current selection: notes only, no audio. */
+  score: () => { const durs = seqIds().map(durOf); const cuts = []; let acc = 0; for (const ms of durs) { cuts.push(acc / 1000); acc += ms; } return Soundtrack.score(cuts, acc / 1000, MUSIC_SEED); },
   select: (ids) => { S.sel = new Set(ids.filter((id) => ALL_IDS.includes(id))); refreshStudio(); },
   toggle: (id) => tiles.get(id).toggle.click(),
   move, placeNear, durOf,
