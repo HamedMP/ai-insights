@@ -13,6 +13,19 @@ const topWeekday = R.weekdays.slice().sort((a, b) => b.count - a.count)[0];
 const wd = (k) => R.weekdays.find((d) => d.key === k)?.count ?? 0;
 const PALETTE = ["var(--orange)", "var(--purple)", "var(--mint)", "var(--yellow)", "var(--coral)", "var(--sky)", "var(--pink)"];
 const SPECS = [];
+/** The revert card's numbers and fixed wording. */
+function revertCopy(V) {
+  const R = V.reverts || { prompts: 0, sessions: 0, peakDay: null };
+  const n = R.prompts, rate = n / Math.max(1, V.prompts);
+  const every = Math.max(1, Math.round(V.prompts / Math.max(1, n)));
+  return {
+    n, sessions: R.sessions, every,
+    peak: R.peakDay && R.peakDay.prompts >= 2 ? R.peakDay : null,
+    said: n === 1 ? "time you said “revert”" : "times you said “revert”",
+    quip: n <= 1 ? "Just once." : rate >= 1 / 20 ? "Trust issues." : rate >= 1 / 60 ? "Second thoughts happen." : "Mostly sure of yourself.",
+    rateLine: `1 in ${every} prompts, across ${R.sessions} ${R.sessions === 1 ? "session" : "sessions"}`,
+  };
+}
 const add = (spec) => SPECS.push(spec);
 
 // ---------- shared builders
@@ -310,6 +323,25 @@ add({ id: "manners", title: "Manners", bg: "var(--pink)", fg: "var(--ink)", dur:
           c.tl.idle((t) => st.setAttribute("transform", `rotate(${Math.sin(t / 900 + i) * 8} ${sx} ${sy})`));
           keep.push({ x: sx - sz, y: sy - sz, w: sz * 2, h: sz * 2 });
         }
+      } : null };
+  } });
+
+// 7b. reverts -------------------------------------------------------------
+add({ id: "reverts", title: "Revert that", bg: "var(--coral)", fg: "var(--ink)", dur: 6500, squareSide: false,
+  build(c) {
+    const RV = revertCopy(V);
+    const k = kick("revert that");
+    const big = h("div", { style: { marginTop: 20 * c.k + "px" } }, h("div", { class: "huge", "data-fit": Math.round(300 * c.k * c.u), "data-min": Math.round(110 * c.u), style: { fontSize: 300 * c.k * c.u + "px", whiteSpace: "nowrap" } }, int(RV.n)), h("div", { class: "h2" }, RV.said));
+    const q = h("div", { class: "gap1" }, h("div", { class: "h3" }, RV.quip), h("div", { class: "p", style: { marginTop: 12 * c.k + "px" } }, h("b", {}, `1 in ${int(RV.every)}`), ` prompts, across ${int(RV.sessions)} ${RV.sessions === 1 ? "session" : "sessions"}.`));
+    c.tl.in(k, 100).pop(big, 300).in(q, 800);
+    return { head: head(k, big, q), artMin: 0.24, split: 0.5, legend: `${int(V.prompts)} prompts you typed`,
+      art: RV.peak ? (w) => {
+        const box = h("div", { class: "boxed", style: { maxWidth: w + "px" } },
+          kick("worst day"),
+          h("div", { class: "h1", style: { marginTop: 20 * c.k + "px", color: "var(--red)" } }, `${int(RV.peak.prompts)} reverts`),
+          h("div", { class: "p", style: { marginTop: 14 * c.k + "px" } }, `on ${dshort(RV.peak.day)}.`));
+        c.tl.in(box, 1150, { y: 120, rot: 3 });
+        return box;
       } : null };
   } });
 

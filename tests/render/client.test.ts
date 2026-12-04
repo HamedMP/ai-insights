@@ -47,7 +47,7 @@ describe("the client sources", () => {
 });
 
 describe("card style registry", () => {
-  it("builds every registered style with all 21 cards from the recap", () => {
+  it("builds every registered style with all 22 cards from the recap", () => {
     const styles = styleIds();
     const { CardStyles, errors } = engineWith(styles.map((id) => read(`styles/${id}.js`)));
     expect(errors).toEqual([]);

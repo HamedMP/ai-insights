@@ -44,7 +44,8 @@ daily[{day,sessions,prompts,minutes}]   dailyTruncated
 streak { days, start, end }
 bigDay? { day, prompts, weekday }
 voice { prompts, excludedAgentSessions, excludedWrapped, words[5], openers[3], polite{please,thanks,sorry},
-        questionShare, wordsTyped, oneWord, leverage?{words,toolCalls} }
+        questionShare, wordsTyped, oneWord, leverage?{words,toolCalls},
+        reverts?{prompts,sessions,peakDay{day,prompts}|null} }       (new)
 interrupted
 slash[5]   slashTotal
 connectors[5]   skills[5]                                       (new)
@@ -66,7 +67,7 @@ replies? { count, medianSec, fastShare, longestSec }            (new)
 ## Deliberate differences from `bundle.json`
 
 **Absent, not null.** A stat that cannot be computed is left out: `rhythm`, `persona`, `bigDay`,
-`rhythm.latestNight`, `voice.leverage`, `shell.testPass`, `longestSession`, `topProjectShare`, `usage.usd`,
+`rhythm.latestNight`, `voice.leverage`, `voice.reverts`, `shell.testPass`, `longestSession`, `topProjectShare`, `usage.usd`,
 `usage.cacheHitRate`, `usage.usdPerCommit`, `winRate`, `thinking`, `approvals`, `replies`. Checks written as
 `x ?? 0` or `x != null` keep working. Cards that read `D.rhythm`, `D.persona` or `D.longestSession` without a
 guard need one: they are absent when no prompt has a timestamp (for example, only agent-driven sessions).
@@ -107,6 +108,9 @@ or for older cached sessions from the count reaching the cap.
 - `connectors`: MCP servers by sessions using them. Decorated names (`linear-server`, `claude_ai_Figma`) match
   the public product; plugin servers and unknown ones are "a custom one".
 - `skills`: skills by invocations, public names only, others "a custom one".
+- `voice.reverts`: voice prompts that asked an agent to undo its work ("revert", "undo that", "roll it back",
+  "rollback", "put it back"; not "reverted"), matched after code, tags and links are dropped, once per prompt.
+  `peakDay` is the day with the most in the report zone, earliest on a tie. Local report only: no share card.
 - `thinking`: Claude counts assistant records with a thinking block and sums `thinkingDurationMs`; Codex counts
   reasoning items and times them from start to completion. `sessions` says how many sessions reported it
   (sessions cached before parser version Claude 6 / Codex 5 do not, until re-parsed).

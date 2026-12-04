@@ -70,7 +70,7 @@ available as globals, but prefer `kit`):
 
 ## A card spec
 
-The 21 required card ids are fixed. A style must provide all 21 (any order), so a
+The 22 required card ids are fixed. A style must provide all 22 (any order), so a
 person's selection and order carry over when they switch style. A style that
 misses one is not offered (the console says which).
 
@@ -87,7 +87,7 @@ add(...)`). Today:
 | `history` | History kept | `D.history` | retention data exists |
 
 ```
-intro hours clock weekday streak words manners slash shell tests danger
+intro hours clock weekday streak words manners reverts slash shell tests danger
 parallel marathon failures nemesis model tokens persona tips summary outro
 ```
 
@@ -227,7 +227,8 @@ streak {days, start, end}
 bigDay {day, prompts, weekday}?
 voice {prompts, excludedAgentSessions, excludedWrapped, words[{key,count}], openers[{key,count}],
        polite{please,thanks,sorry}, questionShare, wordsTyped, oneWord,
-       leverage{words, toolCalls}}
+       leverage{words, toolCalls},
+       reverts{prompts, sessions, peakDay{day, prompts}?}?}   prompts that asked to undo; the `reverts` card
 interrupted, slash[{key,count}], slashTotal
 shell {calls, programs[{key,count}], tests, testPass?, rmrf, forcePush, sleeps}
 parallel {max, overlapEvents, subagents, lanes?}

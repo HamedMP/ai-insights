@@ -249,6 +249,19 @@ registerCardStyle({
 
     // ================================================================ reusable stickers
     /** Round badge: big number + label. */
+    /** The revert card's numbers and fixed wording. */
+    function revertCopy(V) {
+      const R = V.reverts || { prompts: 0, sessions: 0, peakDay: null };
+      const n = R.prompts, rate = n / Math.max(1, V.prompts);
+      const every = Math.max(1, Math.round(V.prompts / Math.max(1, n)));
+      return {
+        n, sessions: R.sessions, every,
+        peak: R.peakDay && R.peakDay.prompts >= 2 ? R.peakDay : null,
+        said: n === 1 ? "time you said “revert”" : "times you said “revert”",
+        quip: n <= 1 ? "Just once." : rate >= 1 / 20 ? "Trust issues." : rate >= 1 / 60 ? "Second thoughts happen." : "Mostly sure of yourself.",
+        rateLine: `1 in ${every} prompts, across ${R.sessions} ${R.sessions === 1 ? "session" : "sessions"}`,
+      };
+    }
     function badge(K, w, hg, value, label, o = {}) {
       const d = Math.min(w, hg);
       const kids = [o.top ? K.lbl(o.top, d * 0.085, { style: { opacity: 0.8, marginBottom: d * 0.02 + "px" } }) : null, K.num(value, d * (o.numK || 0.3)), label ? K.lbl(label, d * (o.lblK || 0.082), { wrap: true, style: { marginTop: d * 0.04 + "px" } }) : null];
@@ -547,6 +560,29 @@ registerCardStyle({
           has(V.polite.sorry) && V.polite.sorry > 0 ? { minor: true, ar: 1, wt: 0.8, max: 280 * c.u, rmax: 9, make: (w, hg) => badge(K, w, hg, int(V.polite.sorry), V.polite.sorry === 1 ? "sorry" : "sorries", { bg: "var(--lilac)" }) } : null,
         ];
         return done(K, { head: hd, artMin: 0.24, split: 0.5, legend: `${int(V.prompts)} prompts you typed`, art: art(K, items, { start: 900 }) });
+      } });
+
+    // ================================================================ 7b. reverts
+    add({ id: "reverts", title: "Revert that", dur: 6500,
+      build(c) {
+        const K = kitFor(c, "reverts"), F = (n) => n * K.K, RV = revertCopy(V);
+        const hd = head(K, [
+          K.tape("revert that", "var(--tomato)"),
+          K.cut(int(RV.n), F(260), "var(--ink)"),
+          K.note([RV.said, ". ", h("b", {}, RV.quip)], { size: 40 }),
+        ]);
+        const items = [
+          { main: true, ars: [1.3, 1.7, 2.3], wt: 3, max: 900 * c.u, rmax: 2.5, make: (w, hg) => {
+            const u = Math.min(hg / 4.2, w / 6.5);
+            return K.stk(w, hg, { bg: "var(--paper)", style: { alignItems: "flex-start", textAlign: "left" }, pad: Math.round(u * 0.6) },
+              K.lbl("how often you hit undo", u * 0.36, { wrap: true, style: { textAlign: "left", color: "var(--muted)" } }),
+              K.num(`1 in ${int(RV.every)}`, u * 1.15, { style: { textAlign: "left", marginTop: u * 0.25 + "px", color: "var(--tomato)" } }),
+              K.txtl("of your prompts asked for it.", u * 0.42, { style: { marginTop: u * 0.2 + "px" } }));
+          } },
+          { ar: 1, wt: 1, max: 330 * c.u, rmax: 9, make: (w, hg) => badge(K, w, hg, int(RV.sessions), RV.sessions === 1 ? "session" : "sessions", { bg: "var(--lilac)", top: "across" }) },
+          RV.peak ? { ar: 1, wt: 1, max: 330 * c.u, rmax: 9, make: (w, hg) => starBadge(K, w, hg, int(RV.peak.prompts), `worst day, ${dshort(RV.peak.day)}`, { fill: "var(--lemon)", fg: "var(--ink)", points: 14, inner: 0.84, numK: 0.25 }) } : null,
+        ];
+        return done(K, { head: hd, artMin: 0.3, split: 0.5, legend: `${int(V.prompts)} prompts you typed`, art: art(K, items, { start: 800 }) });
       } });
 
     // ================================================================ 8. slash
