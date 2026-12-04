@@ -134,6 +134,49 @@ describe("recap: how you talk", () => {
     });
     expect(recapOf([s]).voice.leverage).toEqual({ words: 3, toolCalls: 30 });
   });
+
+  it("counts prompts that ask an agent to revert, once per prompt, so the revert card shows the real number", () => {
+    const first = session({
+      prompts: [
+        prompt("revert that", at(0)),
+        prompt("Undo that please", at(1)),
+        prompt("roll it back", at(2)),
+        prompt("ok put it back the way it was", at(3)),
+        prompt("we need a rollback", at(4)),
+        prompt("revert that, then undo it too", at(5)),
+        prompt("Reverting is fine", at(6)),
+        prompt("looks good", at(7)),
+      ],
+    });
+    const second = session({ prompts: [prompt("UNDO EVERYTHING", at(20)), prompt("ship it", at(21))] });
+    const third = session({ prompts: [prompt("fix the login", at(30))] });
+    const reverts = recapOf([first, second, third]).voice.reverts;
+    expect(reverts).toEqual({ prompts: 8, sessions: 2, peakDay: { day: "2026-06-01", prompts: 8 } });
+  });
+
+  it("does not count revert words in code, slash commands, templates, other agents' sessions or past tense", () => {
+    const s = session({
+      prompts: [
+        prompt("run `git revert HEAD` for me", at(0)),
+        prompt("```\nundo that\n```\nlooks fine", at(1)),
+        prompt("/revert", at(2)),
+        prompt("<task_brief>revert that</task_brief>", at(3)),
+        prompt("I reverted it yesterday", at(4)),
+        prompt("this is irreversible", at(5)),
+        prompt("roll forward instead", at(6)),
+      ],
+    });
+    const driven = session({ agentMessageCount: 9, userMessageCount: 1, prompts: [prompt("revert that", at(10))] });
+    expect(recapOf([s, driven]).voice.reverts).toBeUndefined();
+  });
+
+  it("puts the worst revert day in the report's time zone", () => {
+    // at(0) is 18:00 in Tokyo on 1 June; at(6.5h) is 00:30 on 2 June there.
+    const s = session({
+      prompts: [prompt("revert that", at(0)), prompt("revert", at(6.5 * 60)), prompt("undo it", at(6.5 * 60 + 5)), prompt("roll that back", at(6.5 * 60 + 10))],
+    });
+    expect(recapOf([s], { timeZone: "Asia/Tokyo" }).voice.reverts).toEqual({ prompts: 4, sessions: 1, peakDay: { day: "2026-06-02", prompts: 3 } });
+  });
 });
 
 describe("recap: commands and the agent's shell work", () => {

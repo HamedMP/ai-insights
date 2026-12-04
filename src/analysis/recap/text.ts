@@ -51,6 +51,20 @@ export function isQuestion(text: string): boolean {
   return /\?\s*$/.test(trimmed) || QUESTION_START.test(trimmed);
 }
 
+/** Asking an agent to undo its work. "Reverted" is left out: it usually reports history, not a request. */
+const REVERT = [
+  /\brevert(?:ing)?\b/,
+  /\bundo (?:that|this|it|those|these|everything|all|the changes|your changes)\b/,
+  /\broll(?:ed)? (?:(?:it|that|this|everything|all) )?back\b/,
+  /\brollback\b/,
+  /\bput (?:it|that|this|them|everything) back\b/,
+];
+
+export function isRevert(text: string): boolean {
+  const plain = plainText(text).toLowerCase().replace(/’/g, "'");
+  return REVERT.some((pattern) => pattern.test(plain));
+}
+
 export const POLITE = {
   please: /\b(please|pls|plz)\b/i,
   thanks: /\b(thanks|thank you|thx|cheers)\b/i,
