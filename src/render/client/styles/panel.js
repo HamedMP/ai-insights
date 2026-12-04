@@ -32,7 +32,7 @@ registerCardStyle({
       friction: { n: 4, name: "Friction", col: "var(--c-friction)" },
       findings: { n: 5, name: "Findings", col: "var(--ink)" },
     };
-    const ORDER = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "slash", "shell", "tests", "danger", "parallel", "marathon", "failures", "nemesis", "model", "tokens", "persona", "tips", "summary", "outro", "thinking", "approvals", "history", "titles"];
+    const ORDER = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "reverts", "slash", "shell", "tests", "danger", "parallel", "marathon", "failures", "nemesis", "model", "tokens", "persona", "tips", "summary", "outro", "thinking", "approvals", "history", "titles"];
 
     // ------------------------------------------------------------ svg helpers
     function tx(c, x, y, str, o = {}) {
