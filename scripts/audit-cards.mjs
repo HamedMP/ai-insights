@@ -51,7 +51,7 @@ try {
   long.totals = { ...long.totals, sessions: 4321, prompts: 98765, wallHours: 1234, agentHours: 5678, toolCalls: 456789, commits: 12345, toolCallsCapped: true };
   if (long.longestSession) long.longestSession = { ...long.longestSession, activeMinutes: 14000, toolCalls: 10000, toolCallsCapped: true };
   long.usage = { ...long.usage, tokens: 98_700_000_000, novels: 1234 };
-  long.voice = { ...long.voice, polite: { please: 456, thanks: 123, sorry: 9 } };
+  long.voice = { ...long.voice, polite: { please: 456, thanks: 123, sorry: 9 }, reverts: { prompts: 12_345, sessions: 3_456, peakDay: { day: long.daily[150].day, prompts: 987 } } };
   // The optional cards at a year's scale: hours of thinking, six-digit approvals, 300 days of history kept.
   long.thinking = { blocks: 234_567, totalMs: 1_234 * 3_600_000, longestMs: 1_234_000, sessions: 4000 };
   long.approvals = { auto: 345_678, byPerson: 98_765, denied: 4321, autoBlocked: 987, guardianReviews: 5000, sessions: 4000 };

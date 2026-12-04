@@ -32,7 +32,20 @@ registerCardStyle({
       friction: { n: 4, name: "Friction", col: "var(--c-friction)" },
       findings: { n: 5, name: "Findings", col: "var(--ink)" },
     };
-    const ORDER = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "slash", "shell", "tests", "danger", "parallel", "marathon", "failures", "nemesis", "model", "tokens", "persona", "tips", "summary", "outro", "thinking", "approvals", "history", "titles"];
+    /** The revert card's numbers and fixed wording. */
+    function revertCopy(V) {
+      const R = V.reverts || { prompts: 0, sessions: 0, peakDay: null };
+      const n = R.prompts, rate = n / Math.max(1, V.prompts);
+      const every = Math.max(1, Math.round(V.prompts / Math.max(1, n)));
+      return {
+        n, sessions: R.sessions, every,
+        peak: R.peakDay && R.peakDay.prompts >= 2 ? R.peakDay : null,
+        said: n === 1 ? "time you said “revert”" : "times you said “revert”",
+        quip: n <= 1 ? "Just once." : rate >= 1 / 20 ? "Trust issues." : rate >= 1 / 60 ? "Second thoughts happen." : "Mostly sure of yourself.",
+        rateLine: `1 in ${every} prompts, across ${R.sessions} ${R.sessions === 1 ? "session" : "sessions"}`,
+      };
+    }
+    const ORDER = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "reverts", "slash", "shell", "tests", "danger", "parallel", "marathon", "failures", "nemesis", "model", "tokens", "persona", "tips", "summary", "outro", "thinking", "approvals", "history", "titles"];
 
     // ------------------------------------------------------------ svg helpers
     function tx(c, x, y, str, o = {}) {
@@ -673,6 +686,19 @@ registerCardStyle({
           }
           return svg;
         } : null };
+    });
+
+    // 7b. reverts ---------------------------------------------------------
+    card({ id: "reverts", title: "Revert that", ch: "voice", dur: 6500 }, (c) => {
+      const RV = revertCopy(V);
+      const k = lab("Revert that");
+      const big = heroCount(c, RV.n, int, null, 300);
+      const n = note(c, [RV.said + ". ", RV.quip], 64);
+      const p = body(b(`1 in ${int(RV.every)}`), ` prompts, across ${int(RV.sessions)} ${RV.sessions === 1 ? "session" : "sessions"}.`);
+      const worst = RV.peak ? body("Worst day: ", b(`${int(RV.peak.prompts)} on ${dshort(RV.peak.day)}`), ".") : null;
+      enter(c, [k, big, n, p, worst], 120, 160);
+      return { head: h("div", {}, k, big, n, p, worst), artMin: 0.3, split: 0.5, legend: `${int(V.prompts)} prompts you typed`,
+        art(w, hgt) { return tracks(c, w, hgt, [{ label: "asked to undo", value: RV.n, text: int(RV.n) }, { label: "everything else", value: Math.max(0, V.prompts - RV.n), text: int(Math.max(0, V.prompts - RV.n)) }], { unit: "PROMPTS", at: 900 }); } };
     });
 
     // 8. slash ------------------------------------------------------------

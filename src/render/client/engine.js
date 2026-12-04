@@ -309,7 +309,7 @@ const SHARE = Object.freeze({
 });
 
 // ------------------------------------------------------------------ style registry
-const CARD_IDS = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "slash", "shell", "tests", "danger",
+const CARD_IDS = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "reverts", "slash", "shell", "tests", "danger",
   "parallel", "marathon", "failures", "nemesis", "model", "tokens", "persona", "tips", "summary", "outro"];
 /** Cards a style may leave out: the page offers them only in styles that have them. */
 const OPTIONAL_CARD_IDS = ["thinking", "approvals", "history", "titles"];

@@ -411,6 +411,14 @@
   "leverage": {
    "words": 2,
    "toolCalls": 13
+  },
+  "reverts": {
+   "prompts": 156,
+   "sessions": 80,
+   "peakDay": {
+    "day": "2026-10-26",
+    "prompts": 15
+   }
   }
  },
  "interrupted": 162,

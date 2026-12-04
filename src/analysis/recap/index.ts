@@ -165,7 +165,7 @@ export function buildRecap(input: RecapInput): Recap | undefined {
   if (!span) return undefined;
 
   const { rhythm, promptsByDay } = buildRhythm(sessions, clock, input.timeZone);
-  const voice = buildVoice(sessions);
+  const voice = buildVoice(sessions, (timestamp) => clock.day(timestamp));
   const { shell, nemesis } = buildShell(coding.sessions);
   const failures = buildFailures(coding.sessions, nemesis);
   const { slash, slashTotal } = buildSlash(coding.sessions);

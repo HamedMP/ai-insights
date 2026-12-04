@@ -873,6 +873,11 @@ export interface RecapVoice {
   oneWord: number;
   /** The prompt of at most five words that set off the most tool calls before the next prompt. Never the words themselves. */
   leverage?: { words: number; toolCalls: number };
+  /**
+   * Voice prompts that asked an agent to undo its work ("revert that", "roll it back"), counted once per prompt,
+   * the sessions they came from and the day with the most, in the report zone. Absent when there were none.
+   */
+  reverts?: { prompts: number; sessions: number; peakDay: { day: string; prompts: number } | null };
 }
 
 export interface RecapShell {

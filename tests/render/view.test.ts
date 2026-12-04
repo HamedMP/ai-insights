@@ -54,6 +54,27 @@ describe("the share-safe recap", () => {
     expect(avail).toMatchObject({ clock: false, weekday: false, persona: false, summary: false, marathon: false, tests: false, danger: false, history: false, intro: true, outro: true });
   });
 
+  it("offers the revert card only with ten typed prompts and at least one revert", () => {
+    const reverts = { prompts: 7, sessions: 3, peakDay: { day: "2026-06-02", prompts: 4 } };
+    const shown = recapView(withRecap(makeReport(), { voice: { ...RECAP.voice, prompts: 40, reverts } }))!;
+    expect(shown.voice.reverts).toEqual(reverts);
+    expect(shown.avail.reverts).toBe(true);
+    const few = recapView(withRecap(makeReport(), { voice: { ...RECAP.voice, prompts: 9, reverts } }))!;
+    expect(few.avail.reverts).toBe(false);
+    const zero = recapView(withRecap(makeReport(), { voice: { ...RECAP.voice, prompts: 40, reverts: { prompts: 0, sessions: 0, peakDay: null } } }))!;
+    expect(zero.voice.reverts).toBeNull();
+    expect(zero.avail.reverts).toBe(false);
+    const badDay = recapView(withRecap(makeReport(), { voice: { ...RECAP.voice, prompts: 40, reverts: { ...reverts, peakDay: { day: "/home/alice", prompts: 4 } } } }))!;
+    expect(badDay.voice.reverts).toEqual({ ...reverts, peakDay: null });
+  });
+
+  it("reads a report from before the revert count as no revert card, without failing", () => {
+    const { reverts: _gone, ...voice } = { ...RECAP.voice, reverts: undefined };
+    const old = recapView(withRecap(makeReport(), { voice: { ...voice, prompts: 40 } }))!;
+    expect(old.voice.reverts).toBeNull();
+    expect(old.avail.reverts).toBe(false);
+  });
+
   it("makes no cost claim on a card when nothing could be priced", () => {
     const recap = recapView(withRecap(makeReport(), { usage: { ...RECAP.usage, usd: undefined } }))!;
     expect(recap.usage.priced).toBe(false);

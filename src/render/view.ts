@@ -87,6 +87,7 @@ export interface RecapView {
     wordsTyped: number;
     oneWord: number;
     leverage: { words: number; toolCalls: number } | null;
+    reverts: { prompts: number; sessions: number; peakDay: { day: string; prompts: number } | null } | null;
   };
   interrupted: number;
   slash: KeyCount[];
@@ -431,7 +432,7 @@ const WEEKDAY_KEYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Every card id, in the default order. Matches `CARD_IDS` in the client engine. */
 /** Cards a style may leave out; they are never in the default selection. */
 export const OPTIONAL_CARD_IDS = ["thinking", "approvals", "history", "titles"] as const;
-export const CARD_IDS = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "slash", "shell", "tests", "danger", "parallel", "marathon", "failures", "nemesis", "model", "tokens", "persona", "tips", "summary", "outro"] as const;
+export const CARD_IDS = ["intro", "hours", "clock", "weekday", "streak", "words", "manners", "reverts", "slash", "shell", "tests", "danger", "parallel", "marathon", "failures", "nemesis", "model", "tokens", "persona", "tips", "summary", "outro"] as const;
 
 /** Generic card wording per finding kind: a card never repeats a finding's own title, which can name a command. */
 const TIP_TITLES: Record<string, string> = {
@@ -478,6 +479,8 @@ export function recapView(input: RenderInput): RecapView | null {
   const quiet = obj(rhythm.quiet);
   const polite = obj(voice.polite);
   const leverage = voice.leverage ? obj(voice.leverage) : null;
+  const reverts = voice.reverts ? obj(voice.reverts) : null;
+  const revertPeak = reverts && reverts.peakDay ? obj(reverts.peakDay) : null;
   const streak = obj(raw.streak);
   const bigDay = raw.bigDay ? obj(raw.bigDay) : null;
   const usd = maybe(usage.usd);
@@ -529,6 +532,13 @@ export function recapView(input: RenderInput): RecapView | null {
       wordsTyped: count(voice.wordsTyped),
       oneWord: count(voice.oneWord),
       leverage: leverage && count(leverage.toolCalls) > 0 ? { words: Math.max(1, count(leverage.words)), toolCalls: count(leverage.toolCalls) } : null,
+      reverts: reverts && count(reverts.prompts) > 0
+        ? {
+            prompts: count(reverts.prompts),
+            sessions: Math.max(1, count(reverts.sessions)),
+            peakDay: revertPeak && day(revertPeak.day) && count(revertPeak.prompts) > 0 ? { day: day(revertPeak.day)!, prompts: count(revertPeak.prompts) } : null,
+          }
+        : null,
     },
     interrupted: count(raw.interrupted),
     slash: keyCounts(raw.slash, 5, 32),
@@ -668,6 +678,7 @@ export function availability(d: RecapView): Record<string, boolean> {
     streak: d.streak.days >= 1 && d.streak.start !== null,
     words: d.voice.words.length > 0,
     manners: d.voice.prompts >= 10,
+    reverts: d.voice.prompts >= 10 && d.voice.reverts !== null,
     slash: d.slash.length > 0,
     shell: d.shell.calls > 0 && d.shell.programs.length > 0,
     tests: d.shell.tests > 0 && d.shell.testPass !== null,
