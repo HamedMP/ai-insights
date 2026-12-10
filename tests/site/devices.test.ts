@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aggregate, deviceLabel, LEGACY_DEVICE, publicDeviceStats, type DeviceRecord } from "../../site/lib/devices.ts";
-import { activeDayNumbers, dayNumber, type SharedStats } from "../../site/lib/share.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { activeDayNumbers, CARD_KEYS, dayNumber, LIMITS, storedCards, type SharedStats } from "../../site/lib/share.ts";
 
 const A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -149,5 +150,22 @@ describe("one account, several computers", () => {
     expect(total.stats.tokens).toBe(1e13);
     expect(total.stats.usd).toBe(1e7);
     expect(activeDayNumbers({ from: "2026-03-01", bits: bits([0]) })).toEqual([dayNumber("2026-03-01")]);
+  });
+
+  it("an account whose computers together hold every card kind keeps all of them, on publish and on read", () => {
+    const cards = (keys: readonly string[]) => keys.map((k) => ({ k, b: "1", c: "" })) as SharedStats["cards"];
+    const a = v3(A, { cards: cards(CARD_KEYS.slice(0, LIMITS.cards)) });
+    const b = v3(B, { cards: cards(CARD_KEYS.slice(CARD_KEYS.length - LIMITS.cards)) });
+    const total = aggregate([device(A, a), device(B, b)]);
+    expect(total.stats.cards!.map((c) => c.k).sort()).toEqual([...CARD_KEYS].sort());
+    // The account row is read back through storedCards: it must not cut the total down to one payload's limit.
+    expect(storedCards(JSON.parse(JSON.stringify(total.stats.cards)))).toHaveLength(CARD_KEYS.length);
+  });
+
+  it("the database accepts an account total with one card of every kind", () => {
+    // A combined total holds at most one card per kind; the latest CHECK on leaderboard_entries.cards must allow that.
+    const dir = new URL("../../site/db/migrations/", import.meta.url);
+    const limits = readdirSync(dir).sort().flatMap((f) => [...readFileSync(new URL(f, dir), "utf8").matchAll(/jsonb_array_length\(cards\) <= (\d+)/g)].map((m) => Number(m[1])));
+    expect(limits.at(-1)).toBeGreaterThanOrEqual(CARD_KEYS.length);
   });
 });
