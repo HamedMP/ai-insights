@@ -45,6 +45,8 @@ export const CARD_TITLES = {
 } as const
 export type CardKey = keyof typeof CARD_TITLES
 export const CARD_KEYS = Object.keys(CARD_TITLES) as CardKey[]
+/** An account total over several computers holds one card per kind, so more than one payload may carry (LIMITS.cards). */
+export const MAX_TOTAL_CARDS = CARD_KEYS.length
 const isCardKey = (value: unknown): value is CardKey => typeof value === "string" && Object.prototype.hasOwnProperty.call(CARD_TITLES, value)
 
 export interface SharedCard {
@@ -315,11 +317,14 @@ export function storedTitles(input: unknown, ratios: SharedRatio[]): SharedTitle
   return Array.isArray(input) ? (validateTitles(input.slice(0, LIMITS.titles), ratios) ?? []) : []
 }
 
-/** Cards read back from the database: already validated on publish, so anything odd is dropped rather than failing the page. */
+/**
+ * Cards read back from the database: already validated on publish, so anything odd is dropped rather than failing the
+ * page. An account total may hold up to MAX_TOTAL_CARDS.
+ */
 export function storedCards(input: unknown): SharedCard[] {
   if (!Array.isArray(input)) return []
   const out: SharedCard[] = []
-  for (const entry of input.slice(0, LIMITS.cards)) {
+  for (const entry of input.slice(0, MAX_TOTAL_CARDS)) {
     const one = validateCards([entry])
     if (one && one[0] && !out.some((c) => c.k === one[0]!.k)) out.push(one[0])
   }
